@@ -1,0 +1,100 @@
+# Create a clean conda environment - this isolates our work
+conda create -n spladder_env python=3.9
+ 
+# Activate the new environment
+conda activate spladder_env
+ 
+# Install SplAdder with all dependencies
+pip install spladder
+
+cd RNA-seq.splicing
+
+
+#Step 1: Building Splicing Graphs
+spladder build \
+  -o spladder_output \
+  -b Sorted_D0-1.bam,Sorted_D0-2.bam,Sorted_D0-3.bam,Sorted_D8-1.bam,Sorted_D8-2.bam,Sorted_D8-3.bam \
+  -a gencode.vM10.annotation.gtf \
+  --set-mm-tag NM
+
+###This command performs several crucial steps:
+#Reads your aligned RNA-seq data
+#Constructs initial splicing graphs
+#Augments these graphs with experimental evidence
+#Quantifies detected events
+
+
+###The output directory “spladder_output” contains the following structures. SplAdder identifies 6 types of splicing event:
+#exon skips (exon_skip)
+#intron retentions (intron_retention)
+#alternative 3’ splice sites (alt_3prime)
+#alternative 5’ splice sites (alt_5prime)
+#mutually exclusive exons (mutex_exons)
+#multiple (coordinated) exons skips (mult_exon_skip)
+
+
+###Four types of file were generated for each identified event type: “gff3”, “pickle”, “txt.gz”, and “hdf5”.
+#The “gff3” files contain the events that have been detected by SplAdder. Each event is shown as a mini gene consisting of two different isoforms.
+#The “hdf5” event files contain all relevant event information.
+#The “txt.gz” files contain essentially the same information as the HDF5 files in a tab delimited column format with one line per event.
+#The “pickle” files are intermediate files and can be ignored.
+
+
+#Step 2: Differential Splicing Analysis
+# Perform differential analysis
+
+spladder test --conditionA Sorted_D8-1.bam,Sorted_D8-2.bam,Sorted_D8-3.bam \
+              --conditionB Sorted_D0-1.bam,Sorted_D0-2.bam,Sorted_D0-3.bam \
+              --outdir spladder_output \
+              --labelA D8-Trt \
+              --labelB D0-Con \
+              --plot-format pdf \
+              --parallel 8
+			  
+			  
+###This analysis:
+#Compares splicing patterns between conditions
+#Calculates statistical significance
+#Generates comprehensive reports
+#Produces visualizations
+
+#The results of this step are stored in the “testing_D8-Trt_vs_D0-Con” folder in the “spladder_output” directory.
+
+###Each tsv file contains a type of differential splicing event.
+#test_results_C3_<event_type>.tsv: These files contain the basic statistical testing results for the given alternative splicing event. They list all the events tested, including duplicates (if an event is associated with multiple genes).
+#test_results_C3_<event_type>.gene_unique.tsv: These files contain filtered statistical results, ensuring that each splicing event is linked to a unique gene. They remove duplicates to provide a clearer interpretation of splicing events associated with each gene.
+#test_results_extended_C3_<event_type>.tsv: Extended versions of the statistical results files, often including additional information or less stringent filtering criteria. These files may have more splicing events listed compared to the non-extended versions.
+#test_setup_C3_<event_type>.pickle: Pickle files that store the experimental setup and parameters used for testing the given alternative splicing event. These files can be used to reload the setup and rerun or extend the analysis.
+
+#Step 3: Visualization and Interpretation
+
+# Generate comprehensive visualizations
+spladder viz --range gene ENSMUSG00000000440.12 \
+             --track coverage,segments \
+             D8-Trt:Sorted_D8-1.bam,Sorted_D8-2.bam,Sorted_D8-3.bam \
+            D0-Con:Sorted_D0-1.bam,Sorted_D0-2.bam,Sorted_D0-3.bam \
+             --track event any \
+             --track splicegraph \
+             -O Pparg_Splicing \
+             -o spladder_output
+ 
+# Generate visualizations for differential analysis
+spladder viz --test default any --outbase testing_D8-Trt_vs_D0-Con --format pdf --testdir plot
+
+
+###This command generates a graph showing all the splicing events (specified by the “–track event any” option) identified in group “D0-Con” and group “D8-Trt” for the Pparg gene. The gene ID for Pparg gene can be found in the GTF file used in step 1
+
+
+conda deactivate
+conda env remove --name spladder_env
+
+
+#_______________________________****NOTES****_______________________________________________#
+The human genome harbors an elegant solution to the challenge of biological complexity. 
+Through alternative splicing (AS), a single gene can orchestrate the production of multiple protein variants, much like a composer creating different melodies from the same set of musical notes. 
+This remarkable mechanism serves as nature’s way of expanding our proteome’s diversity, allowing cells to dynamically adjust their protein repertoire in response to changing conditions and developmental needs. 
+With the advent of RNA sequencing (RNA-seq) technology, we can now observe these sophisticated molecular choreographies with unprecedented clarity and precision.
+
+The significance of alternative splicing extends far beyond its elegant molecular mechanics. 
+In cancer biology, researchers have discovered that malignant cells often hijack splicing machinery to promote tumor growth, while neurobiologists have revealed how precise splicing patterns shape brain development and function. 
+Cardiovascular researchers have similarly uncovered critical roles for alternative splicing in heart development and disease, demonstrating how this fundamental process touches every corner of human biology.
